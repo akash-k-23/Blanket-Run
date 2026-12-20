@@ -260,9 +260,12 @@ class InventoryService:
             )
 
         updates = payload.model_dump(exclude_unset=True)
-        if updates.get("is_active") is False and existing.get("is_active") is True:
-            if self.repo.has_active_stock_at_collection_point(cp_id):
-                raise ActiveStockExistsError(cp_id)
+        if (
+            updates.get("is_active") is False
+            and existing.get("is_active") is True
+            and self.repo.has_active_stock_at_collection_point(cp_id)
+        ):
+            raise ActiveStockExistsError(cp_id)
 
         for str_field in ("name", "address_text", "city", "state", "postal_code", "contact_phone"):
             if str_field in updates and isinstance(updates[str_field], str):
@@ -660,7 +663,7 @@ class InventoryService:
             "updated_at": now,
         }
 
-        def _op(session: Any) -> tuple[dict[str, Any], dict[str, Any], int | None]:
+        def _op(session: Any) -> tuple[dict[str, Any], dict[str, Any] | None, int | None]:
             # Atomic conditional update prevents double-promising/overselling!
             updated_lot = self.repo.atomic_reserve_stock(
                 lot["_id"], payload.quantity, now, session=session
@@ -847,7 +850,7 @@ class InventoryService:
         now = utc_now()
         qty = existing["reserved_qty"]
 
-        def _op(session: Any) -> tuple[dict[str, Any], dict[str, Any], int | None]:
+        def _op(session: Any) -> tuple[dict[str, Any], dict[str, Any] | None, int | None]:
             cancelled = self.repo.atomic_cancel_reservation(
                 reservation_id,
                 reason=payload.reason,
@@ -919,8 +922,29 @@ class InventoryService:
         )
 
     # ------------------------------------------------------------------
-    # Cross-Module Service Contracts (for Member 4 - Custody & Ledger)
+    # Cross-Module Service Contracts (for Member 3 & Member 4)
     # ------------------------------------------------------------------
+
+    def has_active_reservation(self, requirement_id: str) -> bool:
+        """Return True iff an ACTIVE reservation references `requirement_id`.
+
+        Used by Member 3's `ReservationCheckPort` before closing a requirement.
+        """
+        if not isinstance(requirement_id, str) or not requirement_id.strip():
+            raise InventoryValidationError(
+                message="requirement_id must be a non-empty string.",
+                code="INVALID_REQUIREMENT_ID",
+            )
+        normalized_id = requirement_id.strip()
+        exists = self.repo.has_active_reservation_for_request(normalized_id)
+        logger.info(
+            "Checked active reservations for shelter requirement",
+            extra={
+                "requirement_id": normalized_id,
+                "has_active_reservation": exists,
+            },
+        )
+        return exists
 
     def apply_dispatch_transition(
         self,

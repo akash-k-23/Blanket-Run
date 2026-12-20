@@ -57,6 +57,10 @@ def ensure_indexes(db: Database) -> None:
     )
     res.create_index([("shelter_id", ASCENDING), ("status", ASCENDING)], name="idx_res_shelter_status")
     res.create_index([("shelter_request_id", ASCENDING)], name="idx_res_request")
+    res.create_index(
+        [("shelter_request_id", ASCENDING), ("status", ASCENDING)],
+        name="idx_res_request_status",
+    )
 
 
 class InventoryRepository:
@@ -375,6 +379,20 @@ class InventoryRepository:
         self, reservation_id: str, *, session: ClientSession | None = None
     ) -> dict[str, Any] | None:
         return self.reservations.find_one({"_id": reservation_id}, session=session)
+
+    def has_active_reservation_for_request(
+        self, requirement_id: str, *, session: ClientSession | None = None
+    ) -> bool:
+        """Return True iff an ACTIVE reservation references `requirement_id`."""
+        doc = self.reservations.find_one(
+            {
+                "shelter_request_id": requirement_id,
+                "status": ReservationStatus.ACTIVE.value,
+            },
+            {"_id": 1},
+            session=session,
+        )
+        return doc is not None
 
     def list_reservations(
         self,

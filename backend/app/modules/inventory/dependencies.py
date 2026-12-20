@@ -8,6 +8,7 @@ from fastapi import Depends, Header
 
 from app.modules.identity.dependencies import get_database, get_identity_service
 from app.modules.identity.service import IdentityService
+from app.modules.inventory.adapters import ReservationCheckAdapter
 from app.modules.inventory.errors import MissingIdempotencyKeyError
 from app.modules.inventory.repository import InventoryRepository
 from app.modules.inventory.service import InventoryService
@@ -49,3 +50,10 @@ def require_idempotency_key(
     if idempotency_key is None or not idempotency_key.strip():
         raise MissingIdempotencyKeyError()
     return idempotency_key.strip()
+
+
+def get_reservation_check_port(
+    service: InventoryService = Depends(get_inventory_service),
+) -> ReservationCheckAdapter:
+    """Provide the concrete Member 2 adapter for Member 3's `ReservationCheckPort`."""
+    return ReservationCheckAdapter(inventory_service=service)

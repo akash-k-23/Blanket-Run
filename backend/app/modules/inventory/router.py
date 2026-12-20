@@ -8,7 +8,10 @@ from app.modules.identity.constants import UserRole
 from app.modules.identity.dependencies import get_current_user, require_role
 from app.modules.identity.schemas import CurrentUser
 from app.modules.inventory.constants import ItemType, LotStatus, ReservationStatus
-from app.modules.inventory.dependencies import get_inventory_service, require_idempotency_key
+from app.modules.inventory.dependencies import (
+    get_inventory_service,
+    require_idempotency_key,
+)
 from app.modules.inventory.schemas import (
     CollectionPointCreate,
     CollectionPointResponse,
