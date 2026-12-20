@@ -15,10 +15,15 @@ class Settings(BaseSettings):
 
     mongodb_uri: str = "mongodb://127.0.0.1:27017"
     mongodb_db_name: str = "blanket_run"
+    mongodb_transactions_enabled: str = "auto"
 
     jwt_secret_key: SecretStr
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+
+    cors_origins: str = "http://localhost:5173"
+    powertools_service_name: str = "blanket-run-api"
+    log_level: str = "INFO"
 
 
 @lru_cache

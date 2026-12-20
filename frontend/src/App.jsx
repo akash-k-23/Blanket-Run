@@ -9,6 +9,10 @@ import { DonorProfilePage } from "./features/identity/pages/DonorProfilePage";
 import { LoginPage } from "./features/identity/pages/LoginPage";
 import { RegisterPage } from "./features/identity/pages/RegisterPage";
 import { ShelterProfilePage } from "./features/identity/pages/ShelterProfilePage";
+import { AdminInventoryPage } from "./features/inventory/pages/AdminInventoryPage";
+import { CollectionPointsPage } from "./features/inventory/pages/CollectionPointsPage";
+import { DonorInventoryPage } from "./features/inventory/pages/DonorInventoryPage";
+import { DonorReservationsPage } from "./features/inventory/pages/DonorReservationsPage";
 
 function HomeRedirect() {
   const { isAuthenticated, user, initializing } = useAuth();
@@ -61,6 +65,33 @@ export default function App() {
             />
 
             <Route
+              path="/donor/collection-points"
+              element={
+                <ProtectedRoute allowedRoles={["DONOR"]}>
+                  <CollectionPointsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/donor/inventory"
+              element={
+                <ProtectedRoute allowedRoles={["DONOR"]}>
+                  <DonorInventoryPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/donor/reservations"
+              element={
+                <ProtectedRoute allowedRoles={["DONOR"]}>
+                  <DonorReservationsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
               path="/shelter/profile"
               element={
                 <ProtectedRoute allowedRoles={["SHELTER"]}>
@@ -74,6 +105,15 @@ export default function App() {
               element={
                 <ProtectedRoute allowedRoles={["ADMIN"]}>
                   <AdminVerificationsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/inventory"
+              element={
+                <ProtectedRoute allowedRoles={["ADMIN"]}>
+                  <AdminInventoryPage />
                 </ProtectedRoute>
               }
             />

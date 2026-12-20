@@ -10,6 +10,9 @@ import {
   X,
   LogIn,
   UserPlus,
+  MapPin,
+  Package,
+  ClipboardList,
 } from "lucide-react";
 import { useAuth } from "../features/identity/AuthContext";
 import { getHomePathForRole, getInitials, getRoleLabel } from "../utils/format";
@@ -18,7 +21,12 @@ import { Button } from "./Button";
 
 function getNavItems(role) {
   if (role === "DONOR") {
-    return [{ to: "/donor/profile", label: "Donor Profile", icon: UserCheck }];
+    return [
+      { to: "/donor/profile", label: "Donor Profile", icon: UserCheck },
+      { to: "/donor/collection-points", label: "Collection Points", icon: MapPin },
+      { to: "/donor/inventory", label: "Inventory", icon: Package },
+      { to: "/donor/reservations", label: "Reservations", icon: ClipboardList },
+    ];
   }
   if (role === "SHELTER") {
     return [{ to: "/shelter/profile", label: "Shelter Profile", icon: Building2 }];
@@ -26,6 +34,7 @@ function getNavItems(role) {
   if (role === "ADMIN") {
     return [
       { to: "/admin/verifications", label: "Verifications", icon: ShieldCheck },
+      { to: "/admin/inventory", label: "Inventory", icon: Package },
     ];
   }
   return [
