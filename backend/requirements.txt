@@ -1,0 +1,19 @@
+# Core API
+fastapi
+uvicorn[standard]
+pydantic-settings
+python-dotenv
+email-validator
+aws-lambda-powertools
+
+# Member 1 - Identity and Authentication
+PyJWT
+argon2-cffi
+
+# Database integration
+pymongo
+
+# Testing
+pytest
+pytest-cov
+httpx

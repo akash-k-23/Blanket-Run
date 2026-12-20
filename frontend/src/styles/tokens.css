@@ -1,0 +1,93 @@
+/* Blanket Run – Warm Chain | Shared Design Tokens
+ * Exact brand palette & reusable scale for all 4 vertical slices.
+ */
+
+:root {
+  /* Brand Colors */
+  --color-forest: #173f35;
+  --color-forest-hover: #113028;
+  --color-forest-soft: rgba(23, 63, 53, 0.08);
+  --color-cream: #f6f3ea;
+  --color-amber: #dda65c;
+  --color-amber-hover: #cf9444;
+  --color-amber-soft: rgba(221, 166, 92, 0.2);
+  --color-sage: #e7eae5;
+  --color-sage-strong: #d3d9cf;
+  --color-charcoal: #252d2a;
+  --color-white: #ffffff;
+
+  /* Neutral Derived Tones */
+  --color-text: var(--color-charcoal);
+  --color-text-muted: #56635d;
+  --color-text-subtle: #738079;
+  --color-border: #dce1d9;
+  --color-border-strong: #c2cbc0;
+  --color-surface: var(--color-white);
+  --color-surface-subtle: #faf9f4;
+  --color-bg: var(--color-cream);
+
+  /* Semantic Soft-Tinted Status Colors */
+  --color-success-bg: #e4f1ea;
+  --color-success-text: #15533a;
+  --color-success-border: #bad8c7;
+
+  --color-warning-bg: #faf0df;
+  --color-warning-text: #855210;
+  --color-warning-border: #edd3a4;
+
+  --color-danger-bg: #fae9e7;
+  --color-danger-text: #8d2c24;
+  --color-danger-border: #ebc2bc;
+
+  --color-info-bg: #e6eef2;
+  --color-info-text: #1f4f63;
+  --color-info-border: #c2d7e0;
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.625rem;
+  --text-3xl: 2rem;
+
+  --leading-tight: 1.22;
+  --leading-normal: 1.55;
+
+  /* Spacing Scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* Radii */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-pill: 9999px;
+
+  /* Subtle Warm Shadows */
+  --shadow-xs: 0 1px 2px rgba(23, 63, 53, 0.04);
+  --shadow-sm: 0 2px 8px rgba(23, 63, 53, 0.05), 0 1px 2px rgba(23, 63, 53, 0.03);
+  --shadow-md: 0 10px 28px rgba(23, 63, 53, 0.08), 0 2px 6px rgba(23, 63, 53, 0.04);
+  --shadow-lg: 0 20px 48px rgba(23, 63, 53, 0.14);
+
+  /* Layout */
+  --container-max: 1120px;
+  --navbar-height: 68px;
+
+  /* Transitions */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 150ms var(--ease-out);
+  --transition-base: 220ms var(--ease-out);
+}
