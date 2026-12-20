@@ -1,0 +1,43 @@
+stateDiagram-v2
+    %% Blanket Run - Warm Chain: Inventory State Machine
+    %% Conservation Invariant:
+    %% Total Registered = Available + Reserved + In_Transit + Delivered + Unaccounted + Withdrawn + Lost
+
+    [*] --> Available : Lot Registered\n(LOT_REGISTERED)
+
+    Available --> Reserved : Donor reserves stock\nfor verified shelter\n(STOCK_RESERVED)\n[atomic: available >= qty]
+    Available --> Withdrawn : Donor withdraws\nunreserved stock\n(STOCK_WITHDRAWN)\n[atomic: available >= qty]
+
+    Reserved --> Available : Reservation cancelled OR\nundispatched qty released\non partial dispatch\n(RESERVATION_RELEASED /\nPARTIAL_DISPATCH_RELEASE)
+    Reserved --> In_Transit : Donor dispatches actual qty\n(STOCK_DISPATCHED)\n[generates 6-digit OTP]
+
+    In_Transit --> Delivered : Perfect match confirmed\n(HANDOVER_CONFIRMED)
+    In_Transit --> Delivered : Agreed shortfall -\nreceived portion\n(HANDOVER_CONFIRMED)
+    In_Transit --> Unaccounted : Agreed shortfall -\nmissing portion\n(SHORTFALL_RECORDED)
+    In_Transit --> Unaccounted : Donor agrees on\nzero received\n(SHORTFALL_RECORDED)\n[auto-opens investigation]
+    In_Transit --> Unaccounted : Admin moves disputed\nmissing goods to Unaccounted\n(DISCREPANCY_RESOLVED\nstep 1 of Lost path)
+    In_Transit --> Delivered : Admin resolves dispute:\nfound at shelter\n(DISCREPANCY_RESOLVED)
+    In_Transit --> Available : Admin resolves dispute:\nreturned to donor\n(DISCREPANCY_RESOLVED)
+
+    note right of In_Transit
+        Shelter entering OTP + count
+        moves ZERO inventory.
+        Disputes & Over-receipts
+        freeze quantities in In_Transit
+        until Admin resolves.
+    end note
+
+    note right of Unaccounted
+        Goods MUST enter Unaccounted
+        before an Admin can mark
+        them as Lost (with >=20 char
+        evidence note).
+    end note
+
+    Unaccounted --> Delivered : Investigation outcome:\nfound_at_shelter\n(DISCREPANCY_RESOLVED)
+    Unaccounted --> Available : Investigation outcome:\nreturned_to_donor\n(DISCREPANCY_RESOLVED)
+    Unaccounted --> Lost : Investigation outcome:\nconfirmed_lost\n(DISCREPANCY_RESOLVED)\n[Admin only + evidence >= 20 chars]
+
+    Delivered --> [*] : Terminal state\n(immutable)
+    Withdrawn --> [*] : Terminal state\n(immutable)
+    Lost --> [*] : Terminal state\n(immutable)

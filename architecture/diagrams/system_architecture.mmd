@@ -1,0 +1,97 @@
+flowchart TB
+    %% Blanket Run - Warm Chain: System Architecture Diagram
+    %% Distinguishes Local Runtime vs. AWS SAM-Defined Serverless Blueprint vs. Future Cloud-Only Services
+
+    subgraph LocalClient["Local Browser (Client Tier)"]
+        UI["React.js Frontend (SPA)\nHTML / CSS / JS\nDonor | Shelter | Admin Views\n(Runs locally via Vite/CRA dev server)"]
+    end
+
+    subgraph LocalRuntime["Local Execution Environment (No Docker / No AWS Account Required)"]
+        direction TB
+        API["FastAPI Application Layer\n(uvicorn HTTP Server)\nJWT Auth | RBAC | Pydantic Validation\nRequest Correlation ID | Idempotency"]
+
+        subgraph BusinessModules["Python Business Modules (Shared Core)"]
+            direction LR
+            M1["M1: Identity &\nVerification Service\n(Users, Profiles, RBAC)"]
+            M2["M2: Donation &\nInventory Service\n(Lots, Atomic Reserve)"]
+            M3["M3: Shelter Requests &\nCold-Night Trigger\n(Urgency + Hysteresis)"]
+            M4["M4: Handover, OTP &\nHonest Ledger Service\n(Custody, Hash Chain)"]
+        end
+
+        Powertools["AWS Lambda Powertools for Python\nStructured Logger | Tracer (no-op locally)\nMetrics (JSON/EMF) | Correlation IDs"]
+        Scheduler["Local Scheduled Task Runner\n(APScheduler / CLI Commands)\n- Weather Refresh Job (every 2-3h)\n- Ledger Reconciliation Job\n- 24h SLA Breach Check Job"]
+        WeatherAdapter["Weather Provider Adapter\n- Open-Meteo (Free, No Key)\n- Local Mock Fixture Adapter"]
+        Mongo["MongoDB Community Server\n(Local Instance, Optional Single-Node rs0)\n13 Core Collections + Indexes\nInspected via MongoDB Compass"]
+    end
+
+    subgraph SAMBlueprint["AWS SAM Blueprint (Defined & Validated Locally via sam validate / sam build)"]
+        direction TB
+        SAMTemplate["template.yaml\nAWS::Serverless::Function Definitions\nIAM Least-Privilege Policies\nEnvironment Config & Schedules"]
+        APIGW["API Gateway HTTP API\n(Blueprint Only - Not Deployed)"]
+        ApiLambda["Lambda Handler: api_handler\n(Mangum + FastAPI + Powertools)"]
+        WeatherLambda["Lambda Handler: weather_trigger_handler\n(Powertools + EventBridge Rule)"]
+        ReconLambda["Lambda Handler: reconciliation_handler\n(Powertools + EventBridge Rule)"]
+        SLALambda["Lambda Handler: sla_monitor_handler\n(Powertools + EventBridge Rule)"]
+    end
+
+    subgraph FutureCloud["Future Cloud Services (Out of Scope for Local Hackathon Demo)"]
+        direction LR
+        EB["Amazon EventBridge\nScheduled Triggers"]
+        Secrets["AWS Secrets Manager\nJWT & OTP Peppers"]
+        CW["CloudWatch Logs &\nMetrics / X-Ray"]
+        CloudDB["Managed MongoDB Atlas\n(Replica Set URI)"]
+        Hosting["Static Frontend Hosting\n(S3 / CloudFront / Amplify)"]
+    end
+
+    UI -- "HTTPS / HTTP REST + JWT\n(/api/v1/*)" --> API
+    API --> Powertools
+    API --> M1
+    API --> M2
+    API --> M3
+    API --> M4
+
+    M1 --> Mongo
+    M2 --> Mongo
+    M3 --> Mongo
+    M4 --> Mongo
+
+    M2 -. "append_event()" .-> M4
+    M3 -. "append_event()" .-> M4
+    M1 -. "verify check" .-> M2
+
+    M3 --> WeatherAdapter
+    WeatherAdapter -- "HTTPS (Free API)" --> ExternalWeather[("Open-Meteo API\n(External, Free)")]
+
+    Scheduler --> M3
+    Scheduler --> M4
+
+    %% SAM Blueprint relationships
+    SAMTemplate -. "defines" .-> APIGW
+    SAMTemplate -. "defines" .-> ApiLambda
+    SAMTemplate -. "defines" .-> WeatherLambda
+    SAMTemplate -. "defines" .-> ReconLambda
+    SAMTemplate -. "defines" .-> SLALambda
+
+    APIGW -. "routes to" .-> ApiLambda
+    ApiLambda -. "wraps same core" .-> API
+    WeatherLambda -. "invokes same job" .-> M3
+    ReconLambda -. "invokes same job" .-> M4
+    SLALambda -. "invokes same job" .-> M4
+
+    EB -. "future trigger" .-> WeatherLambda
+    EB -. "future trigger" .-> ReconLambda
+    EB -. "future trigger" .-> SLALambda
+    ApiLambda -. "future logs" .-> CW
+    ApiLambda -. "future secrets" .-> Secrets
+    ApiLambda -. "future URI" .-> CloudDB
+    UI -. "future hosting" .-> Hosting
+
+    classDef local fill:#e6f4ea,stroke:#1e8e3e,stroke-width:1.5px,color:#111
+    classDef sam fill:#fef7e0,stroke:#f9ab00,stroke-width:1.5px,color:#111
+    classDef cloud fill:#f1f3f4,stroke:#5f6368,stroke-width:1.5px,stroke-dasharray: 5 5,color:#333
+    classDef external fill:#e8f0fe,stroke:#1a73e8,stroke-width:1.5px,color:#111
+
+    class UI,API,M1,M2,M3,M4,Powertools,Scheduler,WeatherAdapter,Mongo local
+    class SAMTemplate,APIGW,ApiLambda,WeatherLambda,ReconLambda,SLALambda sam
+    class EB,Secrets,CW,CloudDB,Hosting cloud
+    class ExternalWeather external

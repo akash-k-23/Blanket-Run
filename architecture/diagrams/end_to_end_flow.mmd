@@ -1,0 +1,57 @@
+flowchart TD
+    %% Blanket Run - Warm Chain: End-to-End Platform Flow
+
+    subgraph Onboarding["1. Onboarding & Verification (Member 1)"]
+        DReg["Donor Registers Account"] --> DProfile["Creates Donor Profile\n(PENDING)"]
+        SReg["Shelter Registers Account"] --> SProfile["Creates Shelter Profile\nwith lat/lon & address (PENDING)"]
+        DProfile --> AdminVerify["Admin Reviews & Verifies\nDonor & Shelter"]
+        SProfile --> AdminVerify
+        AdminVerify -->|Approved| Verified["Status: VERIFIED\n(Only verified shelters can receive donations)"]
+        AdminVerify -->|Rejected| Rejected["Status: REJECTED\n(Cannot participate in allocations)"]
+    end
+
+    subgraph Supply["2. Donation & Inventory (Member 2)"]
+        Verified --> CP["Donor Creates Collection Point"]
+        CP --> Lot["Donor Registers Inventory Lot\n(Blankets or Jackets)\nState: Available"]
+        Lot --> L1[("Ledger: LOT_REGISTERED")]
+    end
+
+    subgraph Demand["3. Shelter Demand & Cold-Night Trigger (Member 3)"]
+        Verified --> Req["Shelter Posts Requirement\n(item type, qty, needed_by,\ndeclared urgency)"]
+        WeatherJob["Scheduled Weather Job\n(Open-Meteo / Mock Adapter)"] --> Hysteresis["Urgency Engine:\n<=4C Critical | <=8C High\n<=12C Medium | >12C Low\nUp: Immediate | Down: 2 Consecutive"]
+        Hysteresis --> FinalUrg["Final Urgency =\nmax(declared, weather)\n(Stale badge after >6h)"]
+        FinalUrg --> L2[("Ledger: URGENCY_CHANGED\n(when changed)")]
+        Req --> Board["Open Shelter Needs Board\nSorted by Final Urgency DESC,\nthen Needed-By Date ASC"]
+        FinalUrg --> Board
+    end
+
+    subgraph Allocation["4. Atomic Allocation (Member 2)"]
+        Lot --> Reserve["Donor Reserves Stock\nfor Verified Shelter\n(Atomic: available >= qty)"]
+        Board --> Reserve
+        Reserve --> L3[("Ledger: STOCK_RESERVED")]
+    end
+
+    subgraph Custody["5. Two-Party Proof of Custody (Member 4)"]
+        Reserve --> Dispatch["Donor Dispatches Actual Qty\n(Undispatched -> Available)"]
+        Dispatch --> L4[("Ledger: STOCK_DISPATCHED")]
+        Dispatch --> GenOTP["Donor Generates 6-Digit OTP\n(Shown Once, 15m TTL, 5 tries)"]
+        GenOTP --> Count["Shelter Counts Goods &\nEnters OTP + Received Qty\n(Zero Inventory Moved)"]
+        Count --> L5[("Ledger: SHELTER_COUNT_SUBMITTED")]
+        Count -->|Over-Receipt| Freeze["FREEZE -> DISPUTED\n(No inventory movement)"]
+        Count -->|Normal / Shortfall / Zero| DonorAck{"Donor Independently\nAgrees or Disputes?"}
+        DonorAck -->|Dispute| Freeze
+        DonorAck -->|Agree: Perfect Match| Delivered["Delivered\n(HANDOVER_CONFIRMED)"]
+        DonorAck -->|Agree: Shortfall / Zero| Shortfall["Delivered + Unaccounted\n(SHORTFALL_RECORDED)\nAuto-Open Investigation"]
+        Freeze --> Investigate["Admin Claims & Investigates\n(Evidence >= 20 chars)"]
+        Shortfall --> Investigate
+        Investigate --> Split["Split Missing Goods:\nFound -> Delivered\nReturned -> Available\nLost -> Unaccounted -> Lost"]
+        Split --> L6[("Ledger: DISCREPANCY_RESOLVED")]
+    end
+
+    subgraph Assurance["6. Continuous Integrity (Member 4)"]
+        L1 & L2 & L3 & L4 & L5 & L6 --> Chain[("Append-Only Hash-Chained\nledger_entries")]
+        Chain --> Recon["Scheduled Reconciliation Job\n- Balance Equation Check\n- Hash Chain Integrity Check\n- Ledger Replay vs Lot Snapshot\n(Reports ONLY - Never Auto-Repairs)"]
+        Recon -->|Mismatch Found| AdminAlert["Admin Alert Panel &\nInvestigation Trigger"]
+        Count -. ">24h overdue" .-> AdminAlert
+        DonorAck -. ">24h overdue (No Auto-Confirm)" .-> AdminAlert
+    end

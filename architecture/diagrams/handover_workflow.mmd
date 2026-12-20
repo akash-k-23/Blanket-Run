@@ -1,0 +1,81 @@
+sequenceDiagram
+    autonumber
+    actor Donor
+    participant API as FastAPI + Handover Service
+    participant OTP as OTP Service (HMAC-SHA256)
+    participant DB as MongoDB (Lots / Handovers / Ledger)
+    actor Shelter
+    actor Admin
+
+    Note over Donor,DB: Step 1-3: Reservation & Dispatch
+    Donor->>API: POST /reservations (lot_id, shelter_id, qty, Idempotency-Key)
+    API->>DB: Verify shelter VERIFIED; atomic available >= qty -> reserved += qty
+    API->>DB: Append Ledger: STOCK_RESERVED
+    API-->>Donor: 201 Created (reservation_id, status=ACTIVE)
+
+    Donor->>API: POST /handovers/dispatch (reservation_id, dispatched_qty, Idempotency-Key)
+    API->>DB: Atomic: reserved -= reserved_qty; in_transit += dispatched_qty; available += (reserved_qty - dispatched_qty)
+    API->>DB: Create handover (status=IN_TRANSIT) + Ledger: STOCK_DISPATCHED (+ release if partial)
+    API-->>Donor: 201 Created (handover_id, status=IN_TRANSIT)
+
+    Note over Donor,OTP: Step 4-6: One-Time OTP Generation
+    Donor->>API: POST /handovers/{id}/otp (Idempotency-Key)
+    API->>OTP: Generate 6-digit code (secrets.randbelow), salt + HMAC-SHA256 hash, TTL=15m
+    API->>DB: Store otp_records (status=ACTIVE, max_attempts=5, hash ONLY)
+    API-->>Donor: 201 Created (plaintext OTP SHOWN ONCE, expires_at)
+
+    Note over Shelter,DB: Step 7-9: Physical Count & OTP Verification (NO Inventory Movement!)
+    Shelter->>API: POST /handovers/{id}/shelter-count (otp, received_qty, note, Idempotency-Key)
+    API->>OTP: Atomic check: status==ACTIVE, not expired, attempts < 5
+    alt OTP invalid
+        API->>DB: Increment failed_attempts (if == 5 -> status=LOCKED + Ledger/Alert)
+        API-->>Shelter: 400/423 Invalid or Locked OTP
+    else OTP expired
+        API-->>Shelter: 410 OTP Expired (Donor must regenerate)
+    else OTP valid
+        API->>DB: Mark otp_records status=USED
+        alt received_qty > dispatched_qty (Over-Receipt)
+            API->>DB: Update handover status=DISPUTED (dispute_reason=OVER_RECEIPT)
+            API->>DB: Open Investigation (status=OPEN) + Ledger: SHELTER_COUNT_SUBMITTED & DISPUTE_OPENED
+            API-->>Shelter: 200 OK (status=DISPUTED, zero inventory moved)
+        else received_qty <= dispatched_qty
+            API->>DB: Update handover status=AWAITING_DONOR_ACK (save shelter_count)
+            API->>DB: Append Ledger: SHELTER_COUNT_SUBMITTED
+            API-->>Shelter: 200 OK (status=AWAITING_DONOR_ACK, zero inventory moved)
+        end
+    end
+
+    Note over Donor,Admin: Step 10: Donor Independent Acknowledgement (Never Auto-Confirmed!)
+    alt Donor does not act within 24h (or Shelter within 24h)
+        API-->>Admin: SLA Monitor flags overdue handover (NO auto-confirmation)
+    end
+
+    Donor->>API: POST /handovers/{id}/acknowledge (decision: AGREE|DISPUTE, note, Idempotency-Key)
+    alt Decision == DISPUTE
+        API->>DB: Freeze handover status=DISPUTED (ZERO inventory movement)
+        API->>DB: Open Investigation (status=OPEN) + Ledger: DISPUTE_OPENED
+        API-->>Donor: 200 OK (status=DISPUTED)
+    else Decision == AGREE and received == dispatched (Perfect Match)
+        API->>DB: Atomic: in_transit -= dispatched; delivered += dispatched
+        API->>DB: handover status=CONFIRMED + Ledger: HANDOVER_CONFIRMED
+        API-->>Donor: 200 OK (status=CONFIRMED)
+    else Decision == AGREE and 0 < received < dispatched (Agreed Shortfall)
+        API->>DB: Atomic: in_transit -= dispatched; delivered += received; unaccounted += (dispatched - received)
+        API->>DB: handover status=CONFIRMED_WITH_SHORTFALL + open Investigation (SHORTFALL)
+        API->>DB: Ledger: HANDOVER_CONFIRMED + SHORTFALL_RECORDED
+        API-->>Donor: 200 OK (status=CONFIRMED_WITH_SHORTFALL)
+    else Decision == AGREE and received == 0 (Zero Received)
+        API->>DB: Atomic: in_transit -= dispatched; unaccounted += dispatched
+        API->>DB: handover status=CONFIRMED_WITH_SHORTFALL + open Investigation (ZERO_RECEIVED)
+        API->>DB: Ledger: SHORTFALL_RECORDED
+        API-->>Donor: 200 OK (status=CONFIRMED_WITH_SHORTFALL, investigation opened)
+    end
+
+    Note over Admin,DB: Investigation Resolution (if DISPUTED / SHORTFALL / ZERO_RECEIVED)
+    Admin->>API: POST /investigations/{id}/claim
+    API->>DB: investigation status=UNDER_REVIEW, assigned_admin_id
+    Admin->>API: POST /investigations/{id}/resolve (splits + evidence_note >= 20 chars)
+    API->>DB: Verify split sum == disputed/unaccounted qty
+    API->>DB: Move quantities (found->delivered, returned->available, lost->unaccounted->lost)
+    API->>DB: Append Ledger: DISCREPANCY_RESOLVED (+ intermediate SHORTFALL_RECORDED if from In_Transit)
+    API-->>Admin: 200 OK (investigation status=RESOLVED)
