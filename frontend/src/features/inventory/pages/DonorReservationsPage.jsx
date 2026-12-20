@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ClipboardList, Plus, XCircle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ClipboardList, Plus, Send, XCircle } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -7,11 +8,13 @@ import {
   Card,
   CardBody,
   EmptyState,
+  Input,
   Modal,
   PageLoader,
   Select,
   Textarea,
 } from "../../../components";
+import { custodyLedgerApi } from "../../../api/custodyLedgerApi";
 import { createIdempotencyKey, inventoryApi } from "../../../api/inventoryApi";
 import { ReserveStockModal } from "../components/ReserveStockModal";
 import "../inventory.css";
@@ -23,6 +26,7 @@ const STATUS_BADGE = {
 };
 
 export function DonorReservationsPage() {
+  const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
@@ -30,6 +34,12 @@ export function DonorReservationsPage() {
   const [notice, setNotice] = useState("");
 
   const [reserveOpen, setReserveOpen] = useState(false);
+
+  const [dispatchTarget, setDispatchTarget] = useState(null);
+  const [dispatchKey, setDispatchKey] = useState("");
+  const [dispatchQty, setDispatchQty] = useState("1");
+  const [dispatching, setDispatching] = useState(false);
+  const [dispatchError, setDispatchError] = useState("");
 
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelKey, setCancelKey] = useState("");
@@ -56,6 +66,36 @@ export function DonorReservationsPage() {
   useEffect(() => {
     loadReservations();
   }, [loadReservations]);
+
+  const openDispatch = (res) => {
+    setDispatchTarget(res);
+    setDispatchKey(createIdempotencyKey());
+    setDispatchQty(String(res.reserved_qty));
+    setDispatchError("");
+  };
+
+  const handleDispatch = async () => {
+    if (!dispatchTarget) return;
+    setDispatchError("");
+    const qty = Number.parseInt(dispatchQty, 10);
+    if (!Number.isInteger(qty) || qty < 1 || qty > dispatchTarget.reserved_qty) {
+      setDispatchError(`Enter a whole number between 1 and ${dispatchTarget.reserved_qty}.`);
+      return;
+    }
+    setDispatching(true);
+    try {
+      const handover = await custodyLedgerApi.dispatchReservation(
+        { reservation_id: dispatchTarget.id, dispatched_qty: qty },
+        dispatchKey
+      );
+      setDispatchTarget(null);
+      navigate(`/handovers/${handover.handover_id || handover.id}`);
+    } catch (err) {
+      setDispatchError(err.message || "Failed to dispatch reservation.");
+    } finally {
+      setDispatching(false);
+    }
+  };
 
   const openCancel = (res) => {
     setCancelTarget(res);
@@ -172,10 +212,16 @@ export function DonorReservationsPage() {
                     </td>
                     <td>
                       {res.status === "ACTIVE" ? (
-                        <Button variant="ghost" size="sm" onClick={() => openCancel(res)}>
-                          <XCircle size={14} aria-hidden="true" />
-                          Cancel
-                        </Button>
+                        <div className="inv-actions">
+                          <Button variant="primary" size="sm" onClick={() => openDispatch(res)}>
+                            <Send size={13} aria-hidden="true" />
+                            Dispatch
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => openCancel(res)}>
+                            <XCircle size={14} aria-hidden="true" />
+                            Cancel
+                          </Button>
+                        </div>
                       ) : (
                         <span className="text-xs text-muted">—</span>
                       )}
@@ -198,6 +244,41 @@ export function DonorReservationsPage() {
           await loadReservations();
         }}
       />
+
+      <Modal
+        open={Boolean(dispatchTarget)}
+        onClose={dispatching ? undefined : () => setDispatchTarget(null)}
+        title="Dispatch reservation"
+        description={
+          dispatchTarget
+            ? `Reserved: ${dispatchTarget.reserved_qty} unit(s). Undispatched units automatically return to Available.`
+            : ""
+        }
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDispatchTarget(null)} disabled={dispatching}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={handleDispatch} loading={dispatching}>
+              Dispatch & open handover
+            </Button>
+          </>
+        }
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+          {dispatchError && <Alert variant="danger">{dispatchError}</Alert>}
+          <Input
+            label={`Actual quantity dispatched (max ${dispatchTarget?.reserved_qty || 1})`}
+            type="number"
+            min="1"
+            max={dispatchTarget?.reserved_qty || 1}
+            step="1"
+            value={dispatchQty}
+            onChange={(e) => setDispatchQty(e.target.value)}
+            required
+          />
+        </div>
+      </Modal>
 
       <Modal
         open={Boolean(cancelTarget)}

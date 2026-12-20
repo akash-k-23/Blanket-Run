@@ -16,6 +16,8 @@ from fastapi import APIRouter, Depends, Query, status
 
 from app.database.client import get_database
 from app.middleware.auth_middleware import get_current_user, require_roles
+from app.modules.inventory.adapters import build_reservation_check_adapter
+from app.modules.shelters.adapters import IdentityShelterVerificationAdapter
 from app.modules.shelters.repository import ShelterRepository
 from app.modules.shelters.schemas import (
     PriorityFeedResponse,
@@ -65,15 +67,13 @@ class _UnwiredShelterVerificationPort:
 
 
 def get_weather_context_service() -> ShelterWeatherContextService:
-    """
-    Injectable dependency provider for `ShelterWeatherContextService`.
-    Tests and integration wiring override this dependency via `app.dependency_overrides`.
-    """
+    """Provide `ShelterWeatherContextService` wired to real Member 1 identity data."""
+    db = get_database()
     http_client = get_shared_http_client()
     weather_client = OpenMeteoWeatherClient(http_client=http_client)
     weather_service = ShelterWeatherService(weather_client=weather_client)
-    repository = ShelterRepository(get_database())
-    shelter_port: ShelterVerificationPort = _UnwiredShelterVerificationPort()
+    repository = ShelterRepository(db)
+    shelter_port: ShelterVerificationPort = IdentityShelterVerificationAdapter(db)
     return ShelterWeatherContextService(
         weather_service=weather_service,
         shelter_port=shelter_port,
@@ -82,16 +82,19 @@ def get_weather_context_service() -> ShelterWeatherContextService:
 
 
 def get_requirement_service() -> ShelterRequirementService:
-    """
-    Fail-closed dependency provider for `ShelterRequirementService`.
-    Tests and integration wiring override this dependency via `app.dependency_overrides`.
-    Until Member 1 wires the real `ShelterVerificationPort` and Member 2 wires the
-    concrete `ReservationCheckPort`, requirement endpoints return HTTP 503.
-    """
-    raise AppError(
-        message="Shelter requirement service is not configured.",
-        error_code="REQUIREMENT_SERVICE_NOT_CONFIGURED",
-        status_code=503,
+    """Provide `ShelterRequirementService` wired to real M1 identity & M2 reservation adapters."""
+    db = get_database()
+    http_client = get_shared_http_client()
+    weather_client = OpenMeteoWeatherClient(http_client=http_client)
+    weather_service = ShelterWeatherService(weather_client=weather_client)
+    repository = ShelterRepository(db)
+    shelter_port: ShelterVerificationPort = IdentityShelterVerificationAdapter(db)
+    reservation_port = build_reservation_check_adapter(db)
+    return ShelterRequirementService(
+        repository=repository,
+        shelter_port=shelter_port,
+        reservation_port=reservation_port,
+        weather_service=weather_service,
     )
 
 

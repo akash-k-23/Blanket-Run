@@ -13,6 +13,12 @@ import {
   MapPin,
   Package,
   ClipboardList,
+  Snowflake,
+  CloudSnow,
+  Inbox,
+  Scale,
+  BookOpenCheck,
+  ClockAlert,
 } from "lucide-react";
 import { useAuth } from "../features/identity/AuthContext";
 import { getHomePathForRole, getInitials, getRoleLabel } from "../utils/format";
@@ -22,19 +28,29 @@ import { Button } from "./Button";
 function getNavItems(role) {
   if (role === "DONOR") {
     return [
-      { to: "/donor/profile", label: "Donor Profile", icon: UserCheck },
-      { to: "/donor/collection-points", label: "Collection Points", icon: MapPin },
+      { to: "/donor/profile", label: "Profile", icon: UserCheck },
+      { to: "/donor/needs-board", label: "Needs Board", icon: Flame },
+      { to: "/donor/collection-points", label: "Points", icon: MapPin },
       { to: "/donor/inventory", label: "Inventory", icon: Package },
       { to: "/donor/reservations", label: "Reservations", icon: ClipboardList },
     ];
   }
   if (role === "SHELTER") {
-    return [{ to: "/shelter/profile", label: "Shelter Profile", icon: Building2 }];
+    return [
+      { to: "/shelter/profile", label: "Profile", icon: Building2 },
+      { to: "/shelter/requirements", label: "Requests", icon: Snowflake },
+      { to: "/shelter/weather", label: "Weather", icon: CloudSnow },
+      { to: "/shelter/incoming", label: "Incoming", icon: Inbox },
+    ];
   }
   if (role === "ADMIN") {
     return [
-      { to: "/admin/verifications", label: "Verifications", icon: ShieldCheck },
+      { to: "/admin/verifications", label: "Verify", icon: ShieldCheck },
+      { to: "/admin/requests", label: "Requests", icon: Snowflake },
       { to: "/admin/inventory", label: "Inventory", icon: Package },
+      { to: "/admin/investigations", label: "Disputes", icon: Scale },
+      { to: "/admin/ledger", label: "Ledger", icon: BookOpenCheck },
+      { to: "/admin/sla-overdue", label: "SLA", icon: ClockAlert },
     ];
   }
   return [

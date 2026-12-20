@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     jwt_secret_key: SecretStr
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    otp_secret_key: SecretStr | None = None
 
     cors_origins: str = "http://localhost:5173"
     powertools_service_name: str = "blanket-run-api"

@@ -36,14 +36,28 @@ def get_clock():
 
 
 def get_otp_pepper() -> str:
-    """Server-side pepper for HMAC-SHA256 OTP hashing."""
+    """Server-side pepper for HMAC-SHA256 OTP hashing.
+
+    Checks environment variables first, then falls back to Pydantic `Settings`
+    (which reads `backend/.env` without exporting keys into `os.environ`).
+    """
     pepper = os.getenv("OTP_SECRET_KEY", "").strip()
     if not pepper:
-        # Local dev fallback derived safely from JWT_SECRET_KEY if OTP_SECRET_KEY not set yet
         pepper = os.getenv("JWT_SECRET_KEY", "").strip()
     if not pepper:
+        try:
+            from app.core.config import get_settings
+
+            settings = get_settings()
+            if settings.otp_secret_key is not None:
+                pepper = settings.otp_secret_key.get_secret_value().strip()
+            if not pepper:
+                pepper = settings.jwt_secret_key.get_secret_value().strip()
+        except Exception:
+            pepper = ""
+    if not pepper:
         raise RuntimeError(
-            "OTP_SECRET_KEY (or JWT_SECRET_KEY fallback) must be configured in the environment."
+            "OTP_SECRET_KEY (or JWT_SECRET_KEY fallback) must be configured in the environment or backend/.env."
         )
     return pepper
 

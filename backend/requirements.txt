@@ -17,3 +17,6 @@ pymongo
 pytest
 pytest-cov
 httpx
+
+# Member 4 - AWS Lambda API adapter
+mangum

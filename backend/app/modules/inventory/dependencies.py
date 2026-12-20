@@ -25,9 +25,12 @@ def get_request_service() -> RequestServiceProtocol:
     return NoOpRequestService()
 
 
-def get_ledger_service() -> LedgerServiceProtocol:
-    """Override hook for Member 4's LedgerService integration."""
-    return NoOpLedgerService()
+def get_ledger_service(db: Any = Depends(get_database)) -> LedgerServiceProtocol:
+    """Wire Member 4's real append-only hash-chained `LedgerService`."""
+    from app.modules.custody_ledger.repository import LedgerRepository
+    from app.modules.custody_ledger.service import LedgerService
+
+    return LedgerService(LedgerRepository(db))
 
 
 def get_inventory_service(

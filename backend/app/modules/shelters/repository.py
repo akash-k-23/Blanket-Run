@@ -11,9 +11,16 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from bson import ObjectId
 from pymongo import ASCENDING, DESCENDING, ReturnDocument
 from pymongo.database import Database
 from pymongo.errors import PyMongoError
+
+
+def _requirement_id_filter(requirement_id: str) -> dict[str, Any]:
+    if isinstance(requirement_id, str) and ObjectId.is_valid(requirement_id):
+        return {"$or": [{"_id": ObjectId(requirement_id)}, {"_id": requirement_id}]}
+    return {"_id": requirement_id}
 
 from app.database import collections as col
 from app.modules.shelters.models import (
@@ -120,7 +127,7 @@ class ShelterRepository:
     def get_requirement_by_id(self, requirement_id: str) -> dict[str, Any] | None:
         """Read a single `shelter_requirements` document by its `_id`."""
         try:
-            doc = self._requirements.find_one({"_id": requirement_id})
+            doc = self._requirements.find_one(_requirement_id_filter(requirement_id))
         except PyMongoError as exc:
             logger.error(
                 "Failed to read shelter requirement",
@@ -173,7 +180,7 @@ class ShelterRepository:
 
         try:
             doc = self._requirements.find_one_and_update(
-                {"_id": requirement_id},
+                _requirement_id_filter(requirement_id),
                 {"$set": safe_updates},
                 return_document=ReturnDocument.AFTER,
             )

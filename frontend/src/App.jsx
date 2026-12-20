@@ -13,6 +13,11 @@ import { AdminInventoryPage } from "./features/inventory/pages/AdminInventoryPag
 import { CollectionPointsPage } from "./features/inventory/pages/CollectionPointsPage";
 import { DonorInventoryPage } from "./features/inventory/pages/DonorInventoryPage";
 import { DonorReservationsPage } from "./features/inventory/pages/DonorReservationsPage";
+import { custodyLedgerRoutes } from "./features/custody_ledger";
+import { AdminRequestsPage } from "./features/shelter_requests/pages/AdminRequestsPage";
+import { DonorNeedsBoardPage } from "./features/shelter_requests/pages/DonorNeedsBoardPage";
+import { ShelterRequirementsPage } from "./features/shelter_requests/pages/ShelterRequirementsPage";
+import { ShelterWeatherPage } from "./features/shelter_requests/pages/ShelterWeatherPage";
 
 function HomeRedirect() {
   const { isAuthenticated, user, initializing } = useAuth();
@@ -117,6 +122,44 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+
+            <Route
+              path="/admin/requests"
+              element={
+                <ProtectedRoute allowedRoles={["ADMIN"]}>
+                  <AdminRequestsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/donor/needs-board"
+              element={
+                <ProtectedRoute allowedRoles={["DONOR", "ADMIN"]}>
+                  <DonorNeedsBoardPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/shelter/requirements"
+              element={
+                <ProtectedRoute allowedRoles={["SHELTER"]}>
+                  <ShelterRequirementsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/shelter/weather"
+              element={
+                <ProtectedRoute allowedRoles={["SHELTER"]}>
+                  <ShelterWeatherPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {custodyLedgerRoutes}
 
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

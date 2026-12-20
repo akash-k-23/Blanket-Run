@@ -9,10 +9,14 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
 from app.core.powertools import logger
+from app.modules.custody_ledger.errors import CustodyLedgerError
+from app.modules.custody_ledger.router import router as custody_ledger_router
 from app.modules.identity.errors import IdentityError
 from app.modules.identity.router import router as identity_router
 from app.modules.inventory.errors import InventoryError
 from app.modules.inventory.router import router as inventory_router
+from app.modules.shelters.router import router as shelters_router
+from app.shared.exceptions import AppError
 
 API_V1_PREFIX = "/api/v1"
 
@@ -86,6 +90,22 @@ def create_app() -> FastAPI:
             content=exc.to_payload(correlation_id=correlation_id),
         )
 
+    @app.exception_handler(CustodyLedgerError)
+    async def handle_custody_ledger_error(request: Request, exc: CustodyLedgerError):
+        correlation_id = getattr(request.state, "correlation_id", None)
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=exc.to_payload(correlation_id=correlation_id),
+        )
+
+    @app.exception_handler(AppError)
+    async def handle_app_error(request: Request, exc: AppError):
+        correlation_id = getattr(request.state, "correlation_id", None)
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=exc.to_payload(correlation_id=correlation_id),
+        )
+
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(request: Request, exc: RequestValidationError):
         correlation_id = getattr(request.state, "correlation_id", None)
@@ -137,8 +157,12 @@ def create_app() -> FastAPI:
     def health_v1() -> dict[str, object]:
         return _health_payload()
 
+    # Register shelters_router BEFORE identity_router so static /shelters/status and
+    # /shelters/priority match before Member 1's dynamic /shelters/{shelter_id} route.
+    app.include_router(shelters_router, prefix=API_V1_PREFIX)
     app.include_router(identity_router, prefix=API_V1_PREFIX)
     app.include_router(inventory_router, prefix=API_V1_PREFIX)
+    app.include_router(custody_ledger_router, prefix=API_V1_PREFIX)
     return app
 
 

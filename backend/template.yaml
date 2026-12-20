@@ -1,0 +1,94 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Blanket Run - Warm Chain (Serverless Blueprint).
+  Local dev runs FastAPI/Uvicorn + MongoDB Community Server (no Docker / AWS account required).
+  Validate statically via: sam validate --lint
+
+Parameters:
+  MongoDbUri:
+    Type: String
+    NoEcho: true
+    Description: MongoDB Replica Set URI (e.g., Atlas URI if deployed to AWS)
+  MongoDbName:
+    Type: String
+    Default: blanket_run
+  JwtSecretKey:
+    Type: String
+    NoEcho: true
+  OtpSecretKey:
+    Type: String
+    NoEcho: true
+
+Globals:
+  Function:
+    Runtime: python3.11
+    Architectures: [x86_64]
+    Timeout: 30
+    MemorySize: 256
+    Tracing: Active
+    Environment:
+      Variables:
+        MONGODB_URI: !Ref MongoDbUri
+        MONGODB_DB_NAME: !Ref MongoDbName
+        MONGODB_TRANSACTIONS_ENABLED: "true"
+        JWT_SECRET_KEY: !Ref JwtSecretKey
+        OTP_SECRET_KEY: !Ref OtpSecretKey
+        POWERTOOLS_METRICS_NAMESPACE: BlanketRunWarmChain
+        LOG_LEVEL: INFO
+
+Resources:
+  BlanketRunHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-ID"]
+        AllowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"]
+
+  BlanketRunApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: handlers.api_handler.lambda_handler
+      Events:
+        ProxyApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BlanketRunHttpApi
+            Path: /{proxy+}
+            Method: ANY
+      Environment:
+        Variables:
+          POWERTOOLS_SERVICE_NAME: blanket-run-api
+
+  ReconciliationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: handlers.reconciliation_handler.lambda_handler
+      Timeout: 60
+      Events:
+        ScheduledReconciliation:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 hour)
+            Description: Verify ledger hash chain and inventory balances (report only)
+      Environment:
+        Variables:
+          POWERTOOLS_SERVICE_NAME: blanket-run-reconciliation
+
+  SlaMonitorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: handlers.sla_monitor_handler.lambda_handler
+      Events:
+        ScheduledSlaCheck:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 hour)
+            Description: Flag handovers overdue > 24h without auto-confirming
+      Environment:
+        Variables:
+          POWERTOOLS_SERVICE_NAME: blanket-run-sla

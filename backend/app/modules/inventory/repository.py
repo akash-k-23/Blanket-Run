@@ -472,4 +472,28 @@ class InventoryRepository:
     def get_shelter_request(
         self, request_id: str, *, session: ClientSession | None = None
     ) -> dict[str, Any] | None:
-        return self.shelter_requests.find_one({"_id": request_id}, session=session)
+        doc = self.shelter_requests.find_one({"_id": request_id}, session=session)
+        if doc is not None:
+            return doc
+
+        # Fallback read against Member 3's `shelter_requirements` collection (supports ObjectId or str ID)
+        req_col = self.db["shelter_requirements"]
+        lookup_ids: list[Any] = [request_id]
+        try:
+            from bson import ObjectId
+
+            if ObjectId.is_valid(request_id):
+                lookup_ids.append(ObjectId(request_id))
+        except Exception:
+            pass
+        for candidate in lookup_ids:
+            req_doc = req_col.find_one({"_id": candidate}, session=session)
+            if req_doc is not None:
+                category = str(req_doc.get("category", "")).upper()
+                return {
+                    "_id": str(req_doc["_id"]),
+                    "shelter_id": req_doc.get("shelter_id"),
+                    "item_type": category,
+                    "status": req_doc.get("status"),
+                }
+        return None
